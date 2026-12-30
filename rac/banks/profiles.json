@@ -1,0 +1,22 @@
+{
+  "lb14": {
+    "dim": 768,
+    "recipe": "mote8"
+  },
+  "mote8": {
+    "dim": 768,
+    "recipe": "mote8"
+  },
+  "open8": {
+    "dim": 768,
+    "recipe": "open8"
+  },
+  "xb16": {
+    "dim": 512,
+    "recipe": "mote8"
+  },
+  "xclip": {
+    "dim": 768,
+    "recipe": "mote8"
+  }
+}
