@@ -98,6 +98,34 @@ class ConsensusTests(unittest.TestCase):
         self.assertEqual(gap[0, 2].max().item(), 0)
         self.assertEqual(self.choose(s), 1)
 
+    def test_both_phrasings_must_pass_on_the_same_two_anchors(self):
+        # Each action phrase has 2 supporters in both cases. Only the first
+        # clip has 2 positions where those supporters coincide.
+        x = torch.zeros(2, 3, 8, 3)
+        x[0, :, 2, :] = torch.tensor([[1., 1., 0.], [1., 1., 0.], [-1., -1., 0.]])
+        x[1, :, 2, :] = torch.tensor([[1., 1., 0.], [1., -1., 0.], [-1., 1., 0.]])
+        gap = torch.zeros(2, 3, 8)
+        gap[:, :, 2] = 1.
+        a, e = torch.zeros(2, dtype=torch.long), torch.ones(2, dtype=torch.long)
+        terms = dict(first_real=np.array([[1.,0.,0.],[-1.,0.,0.]]),
+                     second_real=np.array([[0.,1.,0.],[0.,-1.,0.]]),
+                     first_blank=np.zeros((2,3)), second_blank=np.zeros((2,3)))
+        check = lambda: consensus.confirm(x, gap, a, e, e.numpy(), a.numpy(), terms)
+        np.testing.assert_array_equal(check(), [0, 1])
+        # A positive setting margin vetoes the same anchor even if the action wins.
+        terms["second_blank"] = terms["first_real"]
+        np.testing.assert_array_equal(check(), [1, 1])
+        terms["second_blank"] = np.zeros((2,3))
+        terms["first_real"] = np.zeros((2,3))
+        np.testing.assert_array_equal(check(), [1, 1])
+
+    def test_confirmation_never_reopens_rejected_switches(self):
+        # Identical decisions take the fast path and do not require a text lookup.
+        a, e = torch.tensor([0, 0]), torch.tensor([1, 1])
+        keep = np.array([0, 1])
+        actual = consensus.confirm(torch.zeros(2,3,8,2), torch.zeros(2,3,8), a, e, keep, keep, {})
+        np.testing.assert_array_equal(actual, keep)
+
     def test_missing_inputs_cannot_trigger_override(self):
         x = np.ones((3, 8, 768), dtype=np.float32)
         t = np.full((3, 8), -1)

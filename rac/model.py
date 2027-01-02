@@ -111,7 +111,8 @@ class RAC:
             edited = torch.where(missing, native, edited)
         a, b = title.cpu().numpy(), edited.cpu().numpy()
         paired = evidence.verify(x, pooled.cpu().numpy(), a, b, self.words)
-        final = consensus.decide(scores, nominee, gap, title, edited, paired, self.neighbor, self.threshold)
+        proposed = consensus.decide(scores, nominee, gap, title, edited, paired, self.neighbor, self.threshold)
+        final = consensus.confirm(x, gap, title, edited, paired, proposed, self.words)
         return np.column_stack((a, b, final))
 
     def predict(self, features, times, length, original_times):

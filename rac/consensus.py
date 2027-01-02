@@ -34,3 +34,32 @@ def decide(scores, nominee, gap, name, desc, final, neighbor, threshold):
     rival = (-margin.amin((1, 2))).clamp_min(0)
     passes = rival / strongest < threshold
     return np.where(disputed & (passes & unanimous).cpu().numpy(), a, final)
+
+
+def supported_anchors(features, gaps, name, desc, words, eligible):
+    """Both action phrasings must support the name at the same 2 anchors."""
+    rows = torch.where(torch.as_tensor(eligible, device=features.device))[0]
+    passed = torch.zeros(len(name), dtype=torch.bool, device=features.device)
+    if not rows.numel():
+        return passed.cpu().numpy()
+    idx = gaps[rows].argmax(2)
+    pins = features[rows[:, None], torch.arange(3, device=features.device)[None, :], idx]
+    pins = torch.nn.functional.normalize(pins.double(), dim=2)
+
+    def lead(key):
+        table = torch.as_tensor(words[key], device=features.device)
+        difference = table[name[rows]].double() - table[desc[rows]].double()
+        return (pins * difference[:, None]).sum(2)
+
+    ok = torch.ones_like(idx, dtype=torch.bool)
+    for phrase in ("first", "second"):
+        ok &= (lead(phrase + "_real") > 1e-8) & (lead(phrase + "_blank") <= 0)
+    passed[rows] = ok.sum(1) >= 2
+    return passed.cpu().numpy()
+
+
+def confirm(features, gaps, name, desc, paired, proposed, words):
+    """Confirm an existing RAC switch. Never reopen a paired correction."""
+    use = proposed != paired
+    supported = supported_anchors(features, gaps, name, desc, words, use)
+    return np.where(supported, proposed, paired)
